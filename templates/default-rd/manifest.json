@@ -1,0 +1,91 @@
+{
+  "key": "default-rd",
+  "title": "默认研发型子代理套件",
+  "description": "编排器 + 计划者 + 研究员 + 实现者 + 审查者 + 调试员 + 记录者 —— 参照 Poker 项目样例抽象。",
+  "agents": [
+    {
+      "key": "orchestrator",
+      "fileTemplate": "agents/orchestrator.md.hbs",
+      "outputName": "{{prefix}}orchestrator.md",
+      "defaults": {
+        "description": "用于在子代理之间编排、派单与交接工作；持有整套工作流状态机。",
+        "tools": ["Read", "Grep", "Glob", "Bash"],
+        "model": "sonnet"
+      }
+    },
+    {
+      "key": "planner",
+      "fileTemplate": "agents/planner.md.hbs",
+      "outputName": "{{prefix}}planner.md",
+      "defaults": {
+        "description": "用于把诉求拆成可验证的里程碑与验收标准；不写代码。",
+        "tools": ["Read", "Grep", "Glob", "Bash", "Write", "Edit"],
+        "model": "sonnet"
+      }
+    },
+    {
+      "key": "researcher",
+      "fileTemplate": "agents/researcher.md.hbs",
+      "outputName": "{{prefix}}researcher.md",
+      "defaults": {
+        "description": "只读型调查员，从仓库与知识库取证，永远不改代码。",
+        "tools": ["Read", "Grep", "Glob"],
+        "model": "sonnet"
+      }
+    },
+    {
+      "key": "builder",
+      "fileTemplate": "agents/builder.md.hbs",
+      "outputName": "{{prefix}}builder.md",
+      "defaults": {
+        "description": "按已批准的计划做小步、可验证的改动；同步写测试。",
+        "tools": ["Read", "Grep", "Glob", "Bash", "Edit", "Write"],
+        "model": "opus"
+      }
+    },
+    {
+      "key": "reviewer",
+      "fileTemplate": "agents/reviewer.md.hbs",
+      "outputName": "{{prefix}}reviewer.md",
+      "defaults": {
+        "description": "按计划与项目规范审 diff，提示风险；不亲自实现功能。",
+        "tools": ["Read", "Grep", "Glob", "Bash", "Write", "Edit"],
+        "model": "opus"
+      }
+    },
+    {
+      "key": "debugger",
+      "fileTemplate": "agents/debugger.md.hbs",
+      "outputName": "{{prefix}}debugger.md",
+      "defaults": {
+        "description": "用复现 → 最小化 → 假设 → 验证 → 修复 的闭环定位 bug 与回归。",
+        "tools": ["Read", "Grep", "Glob", "Bash", "Edit", "Write"],
+        "model": "opus"
+      }
+    },
+    {
+      "key": "scribe",
+      "fileTemplate": "agents/scribe.md.hbs",
+      "outputName": "{{prefix}}scribe.md",
+      "defaults": {
+        "description": "在改动稳定交付之后，更新项目文档与知识库。",
+        "tools": ["Read", "Grep", "Glob", "Bash", "Edit", "Write"],
+        "model": "sonnet"
+      }
+    }
+  ],
+  "agentsReadme": {
+    "fileTemplate": "agents/README.md.hbs",
+    "outputName": "README.md"
+  },
+  "rootDocs": [
+    {
+      "docName": "AGENTS.md",
+      "fileTemplate": "root-docs/AGENTS.block.md.hbs"
+    },
+    {
+      "docName": "CLAUDE.md",
+      "fileTemplate": "root-docs/CLAUDE.block.md.hbs"
+    }
+  ]
+}

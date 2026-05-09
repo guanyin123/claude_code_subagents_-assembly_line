@@ -1,0 +1,133 @@
+# {{projectName}} 子代理
+
+> {{summary}}
+
+本目录是 **{{projectName}}** 的 Claude Code 子代理集合，由 `claude-code-subagents-assembly-line` 生成（模板包：`{{templateKey}}`）。围绕一条 9 态工作流协作，把需求从接入打到知识沉淀。
+
+> 每个代理的完整规则见同目录下的 `{{prefix}}<role>.md`。本 README 只做导航与协作链路总览。
+
+## 7 个代理速查
+
+| 代理 | 角色 | 主要产物 | 调用边界 |
+|---|---|---|---|
+{{#each agents}}
+| `{{this.agentName}}` | {{this.description}} | — | 见各代理文件 |
+{{/each}}
+
+## 工作流状态机
+
+主线：`intake → clarify → plan → dispatch → executing → review → human_decision → archive → done`
+
+旁支态：`blocked`（等待外部信息）、`aborted`（用户终止）
+
+```
+intake ──► clarify ──► plan ──► dispatch ──► executing ──► review ──┬──► human_decision ──► archive ──► done
+            │ (可跳过)            ▲              │                    │
+            │                     │              │ (异常 / 测试红)     │ (不通过)
+            │                     │              ▼                    ▼
+            │                     │           dispatch(Debugger)    plan / dispatch
+            └──► plan (清晰即跳过)│                                  (重新规划或修复)
+                                  └──────────────────────────────────┘
+```
+
+## 协作链路
+
+```
+                  ┌─────────────────┐
+       用户  ───► │ {{prefix}}orchestrator │ ◄── 状态机驱动调度
+                  └────────┬────────┘
+                           │
+       ┌───────────────────┼─────────────────────┐
+       │                   │                     │
+       ▼                   ▼                     ▼
+   ┌────────┐         ┌─────────┐          ┌──────────┐
+   │ Planner│         │ Builder │          │  Scribe  │
+   └───┬────┘         └────┬────┘          └────┬─────┘
+       │ docs/plans/       │                    │  raw → knowledge base
+       │                   │                    │
+       │   ┌───────────────┴────────────┐       │
+       │   │  new流: Debugger → Reviewer│       │
+       │   │  refactor流: Reviewer → Debugger   │
+       │   └────────────────────────────┘       │
+       │                                        │
+       └────────► Researcher ◄──────────────────┘
+                  (任何代理 + 用户均可调用，只读快查)
+```
+
+**Reviewer / Debugger 在 Builder 双流中的次序**：
+
+- **新建模块流**（new）：Builder 实现 → 自验 → **Debugger 验跑得起来** → Reviewer 审 → 提交
+- **改造已有模块流**（refactor）：Builder 实现 → 自验 → **Reviewer 拦"离谱改造"** → Debugger 验行为不退化 → 提交
+
+## 文件输出与归宿
+
+| 产物 | 路径 | 入仓 | 写入方 |
+|---|---|---|---|
+| Plan | `docs/plans/YYYY-MM-DD-<slug>.md` | ❌（建议 .gitignore） | Planner |
+| Review 报告 | `docs/reviews/YYYY-MM-DD-<slug>.md` | ❌ | Reviewer |
+| Debug 报告 | `docs/debugs/YYYY-MM-DD-<slug>.md` | ❌ | Debugger |
+| Commits | git 仓库 | ✅ | Builder |
+| Raw 笔记缓冲 | 由 commit hook 决定 | 视项目 | **commit hook 自动**（不是 Scribe） |
+| 知识库沉淀 | 项目知识库 | 视项目 | Scribe |
+| ADR | `<knowledge_root>/architecture/adr/ADR-NNNN-<title>.md` | 视项目 | Scribe（调用 architecture-decision-records 技能） |
+
+> `docs/` 目录建议加入 .gitignore，作为本地工作产物不入仓。
+
+## 调用方式
+
+- **自动委派**：Claude 根据各代理的 description 自动选择
+- **自然语言指定**：`Use the {{prefix}}planner subagent to...`
+- **@-mention 强制**：`@{{prefix}}reviewer 看一下 T2 的 diff`
+- **会话默认**：`claude --agent {{prefix}}orchestrator`
+
+> **Reviewer 触发严格**：仅 Orchestrator / Planner / Builder / 用户本人调用时执行；其他来源会被拒收并提示走 Orchestrator。
+
+## GitNexus 守卫
+
+任何会触碰代码的步骤之前：
+
+- 在仓库根目录跑 `{{gitnexusStatusCommand}}`。
+- 索引为 `stale` 或缺失时，先跑 `{{gitnexusAnalyzeCommand}}` 再重检。
+- 索引缺失 / 过期时，**不要**让 builder 或 debugger 继续工作。
+
+{{#if knowledgeBasePaths.length}}
+## 知识库根
+
+{{#each knowledgeBasePaths}}
+- `{{this}}`
+{{/each}}
+
+它们是 `{{prefix}}researcher` 的只读引用，写入由 `{{prefix}}scribe` 在 archive 阶段执行。
+{{/if}}
+
+## 与全局 / superpowers 技能的边界
+
+| 全局 / 技能 | 与本套代理的关系 |
+|---|---|
+| 全局 `code-reviewer` | 通用代码质量。本套 reviewer 专守项目硬规则，互补不互替 |
+| `superpowers:code-reviewer` | 同上 |
+| `superpowers:systematic-debugging` | Debugger 在多候选根因 / 偶发 / 多次未中时**主动调用** |
+| `superpowers:writing-plans` | Planner 可参考其结构；本项目用更轻量的 plan 模板 |
+| `architecture-decision-records` | Scribe 在写 ADR 时调用 |
+| `codebase-documenter` | Scribe 在写新模块文档时调用 |
+
+## 项目级硬规则
+
+源头是根目录的 `AGENTS.md` / `CLAUDE.md`。共享给所有代理的高频规则示例：
+
+1. 依赖方向（上层 → 下层）
+2. GitNexus impact 的强制场景
+3. 代码生成器与生成产物的同步约定
+4. 不可手工编辑的生成文件清单
+5. 知识库默认只读，仅 Scribe 在 archive 阶段写入
+6. 提交规范（trailer / hook / type 集合）
+7. Reviewer 标 Critical 的方案缺陷 → 回 plan 重规划；实现缺陷 → 回 Builder / Debugger 修
+8. HIGH / CRITICAL impact 风险必须升级到 `human_decision`
+
+## 重新生成本套代理
+
+```
+ccsa generate --repo <repo> --name {{projectName}} --prefix {{prefix}} --summary "{{summary}}"
+```
+
+默认情况下生成器**不会覆盖**本目录里已存在的同名文件 —— 加 `--force` 才会覆盖。

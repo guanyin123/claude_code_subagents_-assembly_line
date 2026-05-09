@@ -1,0 +1,54 @@
+## Claude Code 子代理（自动维护）
+
+本仓库在 `.claude/agents/` 下自带一套 Claude Code 子代理，由 `claude-code-subagents-assembly-line` 生成，围绕一条 9 态工作流协作。
+
+### 状态机
+
+主线：`intake → clarify → plan → dispatch → executing → review → human_decision → archive → done`
+
+- **新建模块流**：Builder → Debugger → Reviewer → 提交
+- **改造已有模块流**：Builder → Reviewer → Debugger → 提交
+
+### 角色
+
+{{#each agents}}
+- `{{this.agentName}}` —— {{this.description}}
+{{/each}}
+
+### 约定
+
+- 编排器持有工作流状态机；不亲自写代码 / 审 diff / 调试 / 归档
+- Planner 产出 `docs/plans/<slug>.md`，每个任务自包含（目标 / 验收 / 关联文件 / impact 风险 / 优先级）
+- Researcher 只读，每条事实都配 `path:line` 引用
+- Builder 走 new / refactor 双工作流，按 plan 单原子任务推进，不顺手重构
+- Reviewer 严格触发，反馈分 Critical / Warning / Suggestion；Critical 阻断
+- Debugger 复现 → 最小修复 → 验证三件齐做；性能修复必须有 before / after 量化数据
+- Scribe 在 `done` 前必触发；写入前列意图清单，让用户能喊停
+
+### GitNexus
+
+任何会触碰代码的子代理在 `{{repoPath}}` 内动作之前：
+
+- `{{gitnexusStatusCommand}}` 必须返回 `ready`。
+- 若结果是 `stale` 或缺失，先跑 `{{gitnexusAnalyzeCommand}}`。
+
+### 升级到 human_decision
+
+下列情况必须停下，把选项摆给用户：
+
+- 不可逆操作（删数据、强制推送、生产部署）
+- GitNexus impact 报 HIGH / CRITICAL
+- Reviewer 标 Critical 的方案缺陷
+- 同一任务返工 ≥ 3 次
+- 改动溢出当前 plan 范围
+- 引入新依赖 / 新模块 / 新框架
+{{#if knowledgeBasePaths.length}}
+
+### 知识来源
+
+{{#each knowledgeBasePaths}}
+- `{{this}}`（只读引用）
+{{/each}}
+{{/if}}
+
+更新本套代理：`ccsa generate --repo {{repoPath}} --name {{projectName}} --prefix {{prefix}} --summary "{{summary}}"`。

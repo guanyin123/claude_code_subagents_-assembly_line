@@ -1,0 +1,58 @@
+## 子代理（由 claude-code-subagents-assembly-line 维护）
+
+本项目使用 `.claude/agents/` 下的一套自动生成的子代理，围绕一条 9 态工作流协作。更新方式：
+
+```
+ccsa generate --repo {{repoPath}} --name {{projectName}} --prefix {{prefix}} --summary "{{summary}}"
+```
+
+### 工作流状态机
+
+主线：`intake → clarify → plan → dispatch → executing → review → human_decision → archive → done`
+
+旁支态：`blocked` / `aborted`
+
+- **新建模块流**：Builder 实现 → Debugger 验跑通 → Reviewer 审架构 → 提交
+- **改造已有模块流**：Builder 实现 → Reviewer 拦"离谱改造" → Debugger 验行为不退化 → 提交
+
+### 角色
+
+{{#each agents}}
+- `{{this.agentName}}` —— {{this.description}}
+{{/each}}
+
+### 协作约束
+
+- 编排器持有状态机；切换状态时一句话同步给用户
+- Reviewer 触发严格：仅 Orchestrator / Planner / Builder / 用户本人调用时执行
+- HIGH / CRITICAL impact 风险必须升级到 `human_decision`
+- Scribe 在 `done` 之前必触发，把工作流产物提炼到知识库
+
+### GitNexus 守卫
+
+任何会触碰代码的子代理动作之前：
+
+- 跑 `{{gitnexusStatusCommand}}`。
+- 索引为 `stale` 或缺失时，先跑 `{{gitnexusAnalyzeCommand}}` 再重检。
+
+### 文件产物
+
+| 产物 | 路径 | 写入方 |
+|---|---|---|
+| Plan | `docs/plans/<slug>.md` | Planner |
+| Review 报告 | `docs/reviews/<slug>.md` | Reviewer |
+| Debug 报告 | `docs/debugs/<slug>.md` | Debugger |
+| Commit | git 仓库 | Builder |
+| 知识库沉淀 | 项目知识库 | Scribe |
+
+`docs/` 建议加入 .gitignore。
+{{#if knowledgeBasePaths.length}}
+
+### 知识来源（只读）
+
+{{#each knowledgeBasePaths}}
+- `{{this}}`
+{{/each}}
+
+写入由 `{{prefix}}scribe` 在 archive 阶段执行。
+{{/if}}
